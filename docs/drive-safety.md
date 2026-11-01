@@ -35,3 +35,14 @@ A real macOS/Windows/Linux adapter (drive enumeration, unmount, format, eject), 
 - Generated installers are never executed.
 
 Not covered: the adapter is tested against a stub compiler, not the real one. Neo's locked image library (Sharp 0.34.5) has high-severity advisories ([draft PR #8](https://github.com/Ameer-Jamal/mazda-connect-gen1-root/pull/8)), so adoption needs a corrected dependency set. Assembling a package says nothing about firmware compatibility; AIO's firmware-74 refusal is carried through unchanged and no bypass is added.
+
+## macOS adapter
+
+`desktop-core/macos-adapter.cjs` implements the adapter interface with `diskutil`, `plutil` and `system_profiler`.
+
+- **Listing is read-only** and covers only `external physical` disks. A disk is the system disk if it is the parent or a physical store of `/`, or any volume on it mounts at `/` or `/System/Volumes/*`. Missing USB serial, unknown bus, or unknown flags make a drive ineligible (fail closed).
+- **Erase is off unless authorized.** The adapter must be created with `authorizedErase: { deviceId, serial }` naming one exact drive. Immediately before `diskutil eraseDisk FAT32 MZD MBRFormat /dev/diskN` it re-describes the drive, requires the serial to match, and re-runs the eligibility check. Disk IDs must match `disk<N>`.
+- **Writes** go to the single volume mounted under `/Volumes` for that disk, with a path-containment check, exclusive create and fsync. Reads, listing and sidecar removal use the same volume lookup.
+- `eject(id)` exists but is not called by `prepareDrive`; the caller ejects after a verified result.
+
+Validation: fixture command output (6 tests, including a full `prepareDrive` run against a temporary directory) and one real read-only listing on a Mac with no external drive attached, which caught a wrong `diskutil` argument order that the fixtures had hidden. **No erase or write has been run against a real drive.** FAT32/MBR is the common USB format but is not confirmed as required by every package; the 64 GiB size limit and 4 GiB FAT32 file limit are not enforced against real packages yet. Windows and Linux adapters do not exist.
