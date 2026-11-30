@@ -101,7 +101,8 @@ test('full prepareDrive run on a fixture volume: erase, write, verify, remove ma
   adapter.writeFile = async (id, rel, data) => { await writeFile(id, rel, data); fs.writeFileSync(path.join(w.mount, '._' + path.basename(rel)), 'x'); };
   const result = await safety.prepareDrive(plan, files, plan.phrase, adapter);
   assert.equal(result.status, 'ok', result.message);
-  assert.deepEqual(fs.readdirSync(w.mount).sort(), ['$(x).up', 'config']);
+  assert.deepEqual(fs.readdirSync(w.mount).sort(), ['$(x).up', '.fseventsd', '.metadata_never_index', 'config']);
+  assert.ok(fs.existsSync(path.join(w.mount, '.fseventsd', 'no_log')));
   assert.equal(fs.readFileSync(path.join(w.mount, 'config/a.txt'), 'utf8'), 'a');
 });
 

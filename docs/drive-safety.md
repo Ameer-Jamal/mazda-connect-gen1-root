@@ -50,3 +50,22 @@ Validation: fixture command output (6 tests, including a full `prepareDrive` run
 ### Real-stick listing result (2026-11-29, read-only)
 
 One 62.9 GB USB stick (reported as "VendorCo ProductCode 3.0", USB product "Disk 3.0", vendor ID 0x048d, product ID 0x1234, NTFS) was listed. It classified as USB, removable, not internal, not system, writable, and eligible once the serial came from `ioreg`. The first version read `system_profiler` and found no serial, so the real stick was rejected; the fix links the serial to the disk through the `ioreg` tree. Nothing was written or erased. This generic controller's serial may not be unique across identical sticks; the identity fingerprint also includes size and model, which narrows but does not eliminate that risk. The system disk and the webcam on this Mac never appeared as candidates.
+
+## Command-line companion
+
+The desktop wizard is a static offline page and cannot reach drives, so the checks are wired into `tools/prepare-drive.cjs` (macOS, Node 22+):
+
+```sh
+node tools/prepare-drive.cjs list
+node tools/prepare-drive.cjs prepare --device disk4 --serial SERIAL --package DIR [--confirm "PHRASE"] [--eject]
+```
+
+`prepare` only proceeds when the device id and serial both match an eligible drive, the package loads cleanly, and the exact phrase (drive serial plus size) is typed or passed with `--confirm`. It then erases, writes, verifies and reports `written-verified`. `desktop-core/prepare-flow.cjs` holds the logic and is tested with the fixture drive. The wizard's exported JSON review plan is not yet consumed by this command.
+
+### Real erase and write test (2026-11-29)
+
+With the owner's explicit permission for that one empty drive (generic 62.9 GB stick, serial `7487481135053706894`, checked to hold only macOS index folders), the command erased it, formatted FAT32/MBR, wrote a harmless two-file test package (not a vehicle package), and verified it. An independent `shasum` comparison matched. A wrong confirmation phrase left the drive untouched.
+
+**Finding:** macOS Spotlight began writing index files onto the new volume right after the erase. The adapter now writes `.metadata_never_index` and `.fseventsd/no_log` immediately after formatting; these are treated as expected markers and a package may not contain them. This marker fix is covered by fixture tests; it has not yet been re-run on the real stick.
+
+Still unverified: whether the CMU accepts a drive prepared this way (no car or CMU was involved), Windows/Linux, and files over 4 GiB on FAT32.

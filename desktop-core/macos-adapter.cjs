@@ -150,6 +150,13 @@ function create(options) {
       const verdict = safety.assessCandidate(current);
       if (!verdict.ok) { throw new Error('Drive rejected at erase: ' + verdict.reasons.join(' ')); }
       await run('diskutil', ['eraseDisk', 'FAT32', label, 'MBRFormat', '/dev/' + id]);
+      /* Stop Spotlight/fseventsd filling the new volume with index files while we verify. Best effort: the run still verifies. */
+      try {
+        const mount = await mountFor(id);
+        fs.writeFileSync(path.join(mount, '.metadata_never_index'), '');
+        fs.mkdirSync(path.join(mount, '.fseventsd'), { recursive: true });
+        fs.writeFileSync(path.join(mount, '.fseventsd', 'no_log'), '');
+      } catch (ignored) { /* volume not ready or read-only: later verification still catches stray files */ }
     },
     writeFile: async function (id, relative, data) {
       const full = inside(await mountFor(id), relative);

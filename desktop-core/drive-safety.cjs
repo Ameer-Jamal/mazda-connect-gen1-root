@@ -41,6 +41,9 @@ function safePath(path) {
 }
 
 /* Files macOS/Finder add on their own; "._<launcher>" AppleDouble files can stop the CMU detecting the update. */
+/* Files the adapter itself places on a fresh volume so the OS stops indexing it. They are expected, not "unexpected". */
+function isVolumeMarker(path) { return path === '.metadata_never_index' || path === '.fseventsd/no_log'; }
+
 function isSidecar(path) {
   const parts = path.split('/');
   return parts.some(function (part) { return part.indexOf('._') === 0; }) ||
@@ -67,7 +70,7 @@ function manifestPathProblem(paths) {
   const dirsByKey = new Map();
   for (const path of paths) {
     if (!safePath(path)) { return 'Unsafe package path: ' + JSON.stringify(path); }
-    if (isSidecar(path)) { return 'Package must not contain OS metadata file: ' + path; }
+    if (isSidecar(path) || isVolumeMarker(path)) { return 'Package must not contain OS metadata file: ' + path; }
     const key = path.toLowerCase();
     if (filesByKey.has(key)) { return 'Duplicate package path (case-insensitive): ' + path; }
     filesByKey.set(key, path);
@@ -182,13 +185,13 @@ async function prepareDrive(approvedPlan, files, confirmation, adapter, options)
       progress({ step: 'verify', path: expected.path });
     }
     var listed = await adapter.listFiles(plan.deviceId);
-    const sidecars = listed.filter(isSidecar);
+    const sidecars = listed.filter(function (p) { return isSidecar(p) && !isVolumeMarker(p); });
     if (sidecars.length) {
       if (typeof adapter.removeFile !== 'function') { return fail('failed', 'OS metadata files present and adapter cannot remove them: ' + sidecars.join(', ')); }
       for (var k = 0; k < sidecars.length; k++) { await adapter.removeFile(plan.deviceId, sidecars[k]); }
       listed = await adapter.listFiles(plan.deviceId);
     }
-    const extra = listed.filter(function (p) { return !plan.files.some(function (f) { return f.path === p; }); });
+    const extra = listed.filter(function (p) { return !isVolumeMarker(p) && !plan.files.some(function (f) { return f.path === p; }); });
     if (extra.length) { return fail('failed', 'Unexpected files on drive: ' + extra.join(', ')); }
     await adapter.flush(plan.deviceId);
     driveState = 'written-verified';
@@ -198,4 +201,4 @@ async function prepareDrive(approvedPlan, files, confirmation, adapter, options)
   }
 }
 
-module.exports = { safePath, isSidecar, assessCandidate, listCandidates, createErasePlan, prepareDrive, fingerprint, confirmationPhrase, DEFAULT_MAX_BYTES };
+module.exports = { safePath, isSidecar, isVolumeMarker, assessCandidate, listCandidates, createErasePlan, prepareDrive, fingerprint, confirmationPhrase, DEFAULT_MAX_BYTES };
