@@ -8,6 +8,14 @@ const macos = require('../desktop-core/macos-adapter.cjs');
 const safety = require('../desktop-core/drive-safety.cjs');
 
 const GIB = 1024 * 1024 * 1024;
+/* Shape of `ioreg -a`: other devices first, then the stick whose IOMedia sits under it; <data>, empty and self-closing values included. */
+function ioregXml(serial) {
+  const media = '<dict><key>BSD Name</key><string>disk4</string><key>IOObjectClass</key><string>IOMedia</string><key>blob</key><data>AAEC</data></dict>';
+  const webcam = '<dict><key>IOObjectClass</key><string>IOUSBHostDevice</string><key>USB Serial Number</key><string>WEBCAM</string><key>IORegistryEntryChildren</key><array/></dict>';
+  const stickSerial = serial ? '<key>kUSBSerialNumberString</key><string>' + serial + '</string><key>kUSBVendorString</key><string>Acme &amp; Co</string>' : '';
+  const stick = '<dict><key>IOObjectClass</key><string>IOUSBHostDevice</string><key>IORegistryEntryChildren</key><array><dict><key>IOObjectClass</key><string>IOUSBHostInterface</string><key>IORegistryEntryChildren</key><array>' + media + '</array></dict></array>' + stickSerial + '<key>flag</key><true/><key>empty</key><dict/></dict>';
+  return '<?xml version="1.0"?><plist version="1.0"><array>' + webcam + stick + '</array></plist>';
+}
 /* Fake command layer: diskutil/system_profiler return JSON, "plutil" echoes its input. No real device is touched. */
 function world(overrides) {
   const volumesRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'vol-'));
@@ -23,7 +31,7 @@ function world(overrides) {
     const key = args.join(' ');
     if (command === 'plutil') { return input; }
     if (command === 'sync') { return ''; }
-    if (command === 'system_profiler') { return JSON.stringify({ SPUSBDataType: [{ _items: [{ _items: [{ serial_num: state.serial, manufacturer: 'Acme', Media: [{ bsd_name: 'disk4' }] }] }] }] }); }
+    if (command === 'ioreg') { return ioregXml(state.serial); }
     if (key === 'list -plist external physical') { return JSON.stringify({ WholeDisks: state.external }); }
     if (key === 'info -plist /') { return JSON.stringify({ ParentWholeDisk: state.rootParent, APFSPhysicalStores: [{ APFSPhysicalStore: state.rootStore }] }); }
     if (key === 'info -plist disk4') { return JSON.stringify(state.info); }
@@ -40,7 +48,7 @@ test('lists an external USB stick with a serial as eligible and never lists inte
   const adapter = macos.create({ run: w.run, volumesRoot: w.volumesRoot });
   const devices = await adapter.listDevices();
   assert.equal(devices.length, 1);
-  assert.deepEqual([devices[0].id, devices[0].serial, devices[0].bus, devices[0].removable, devices[0].internal, devices[0].isSystem], ['disk4', 'SN1', 'usb', true, false, false]);
+  assert.deepEqual([devices[0].id, devices[0].serial, devices[0].vendor, devices[0].bus, devices[0].removable, devices[0].internal, devices[0].isSystem], ['disk4', 'SN1', 'Acme & Co', 'usb', true, false, false]);
   assert.equal(safety.assessCandidate(devices[0]).ok, true);
   assert.equal(await adapter.describe('disk0'), null);
 });
@@ -55,6 +63,9 @@ test('fail-closed classification: no serial, system disk, system mount, non-USB,
     { info: { MediaName: 'x', TotalSize: GIB, BusProtocol: 'SATA', RemovableMediaOrExternalDevice: true, Internal: false, WritableMedia: true } },
     { info: { MediaName: 'x', TotalSize: GIB, BusProtocol: 'USB' } }
   ];
+  /* a different device's serial (the webcam) must never be attributed to the stick */
+  const orphan = world({ serial: '' });
+  assert.equal((await macos.create({ run: orphan.run, volumesRoot: orphan.volumesRoot }).listDevices())[0].serial, '');
   for (const patch of cases) {
     const w = world(patch);
     const [device] = await macos.create({ run: w.run, volumesRoot: w.volumesRoot }).listDevices();

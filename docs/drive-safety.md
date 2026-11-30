@@ -38,7 +38,7 @@ Not covered: the adapter is tested against a stub compiler, not the real one. Ne
 
 ## macOS adapter
 
-`desktop-core/macos-adapter.cjs` implements the adapter interface with `diskutil`, `plutil` and `system_profiler`.
+`desktop-core/macos-adapter.cjs` implements the adapter interface with `diskutil`, `plutil` and `ioreg` (USB serial, linked to the disk through its IOMedia node because `system_profiler` does not say which disk a serial belongs to).
 
 - **Listing is read-only** and covers only `external physical` disks. A disk is the system disk if it is the parent or a physical store of `/`, or any volume on it mounts at `/` or `/System/Volumes/*`. Missing USB serial, unknown bus, or unknown flags make a drive ineligible (fail closed).
 - **Erase is off unless authorized.** The adapter must be created with `authorizedErase: { deviceId, serial }` naming one exact drive. Immediately before `diskutil eraseDisk FAT32 MZD MBRFormat /dev/diskN` it re-describes the drive, requires the serial to match, and re-runs the eligibility check. Disk IDs must match `disk<N>`.
@@ -46,3 +46,7 @@ Not covered: the adapter is tested against a stub compiler, not the real one. Ne
 - `eject(id)` exists but is not called by `prepareDrive`; the caller ejects after a verified result.
 
 Validation: fixture command output (6 tests, including a full `prepareDrive` run against a temporary directory) and one real read-only listing on a Mac with no external drive attached, which caught a wrong `diskutil` argument order that the fixtures had hidden. **No erase or write has been run against a real drive.** FAT32/MBR is the common USB format but is not confirmed as required by every package; the 64 GiB size limit and 4 GiB FAT32 file limit are not enforced against real packages yet. Windows and Linux adapters do not exist.
+
+### Real-stick listing result (2026-11-29, read-only)
+
+One 62.9 GB USB stick (reported as "VendorCo ProductCode 3.0", USB product "Disk 3.0", vendor ID 0x048d, product ID 0x1234, NTFS) was listed. It classified as USB, removable, not internal, not system, writable, and eligible once the serial came from `ioreg`. The first version read `system_profiler` and found no serial, so the real stick was rejected; the fix links the serial to the disk through the `ioreg` tree. Nothing was written or erased. This generic controller's serial may not be unique across identical sticks; the identity fingerprint also includes size and model, which narrows but does not eliminate that risk. The system disk and the webcam on this Mac never appeared as candidates.

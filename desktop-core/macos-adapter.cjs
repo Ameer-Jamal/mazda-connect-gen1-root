@@ -42,19 +42,48 @@ function create(options) {
     }
     return found;
   }
-  function usbSerials(node, map) {
-    map = map || {};
-    if (Array.isArray(node)) { node.forEach(function (n) { usbSerials(n, map); }); }
-    else if (node && typeof node === 'object') {
-      if (Array.isArray(node.Media)) {
-        node.Media.forEach(function (media) {
-          if (media && /^disk[0-9]+$/.test(media.bsd_name || '')) {
-            map[media.bsd_name] = { serial: node.serial_num || '', vendor: node.manufacturer || node.vendor_id || '' };
-          }
-        });
+  /* Minimal XML plist reader (ioreg -a output has <data> fields plutil cannot convert to JSON). Values: dict, array,
+   * string, integer, real, true/false; data and date become null. No DTD/entity handling beyond the five XML escapes. */
+  function parsePlist(xml) {
+    var pos = xml.indexOf('<plist');
+    var tag = /<(\/?)([a-zA-Z]+)(\/?)>/g;
+    tag.lastIndex = pos;
+    function unescape(text) { return text.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&'); }
+    function next() { var m = tag.exec(xml); if (!m) { throw new Error('Malformed plist.'); } return m; }
+    function value(m) {
+      var name = m[2];
+      if (m[3]) { return name === 'true' ? true : name === 'false' ? false : (name === 'string' ? '' : null); }
+      if (name === 'dict') {
+        var obj = {};
+        for (;;) {
+          var k = next();
+          if (k[1] && k[2] === 'dict') { return obj; }
+          var start = tag.lastIndex; var end = next(); var key = unescape(xml.slice(start, end.index));
+          obj[key] = value(next());
+        }
       }
-      Object.keys(node).forEach(function (key) { usbSerials(node[key], map); });
+      if (name === 'array') {
+        var arr = [];
+        for (;;) { var e = next(); if (e[1] && e[2] === 'array') { return arr; } arr.push(value(e)); }
+      }
+      var begin = tag.lastIndex; var close = next(); var text = xml.slice(begin, close.index);
+      if (name === 'string') { return unescape(text); }
+      if (name === 'integer' || name === 'real') { return Number(text); }
+      return null;
     }
+    return value(next());
+  }
+  /* disk id -> USB serial/vendor, from the IOMedia node's nearest USB ancestor in the ioreg tree. */
+  function usbSerials(node, inherited, map) {
+    map = map || {};
+    if (Array.isArray(node)) { node.forEach(function (n) { usbSerials(n, inherited, map); }); return map; }
+    if (!node || typeof node !== 'object') { return map; }
+    var here = inherited;
+    if (typeof node.kUSBSerialNumberString === 'string' || typeof node['USB Serial Number'] === 'string') {
+      here = { serial: node.kUSBSerialNumberString || node['USB Serial Number'], vendor: node.kUSBVendorString || node['USB Vendor Name'] || '' };
+    }
+    if (node.IOObjectClass === 'IOMedia' && /^disk[0-9]+$/.test(node['BSD Name'] || '') && here) { map[node['BSD Name']] = here; }
+    usbSerials(node.IORegistryEntryChildren, here, map);
     return map;
   }
   /* Whole disks that hold the running system: the parent of "/" and the physical stores behind it. Failure to determine means failure to list. */
@@ -73,8 +102,7 @@ function create(options) {
   async function describeAll(onlyId) {
     const list = await plist(['list', 'external', 'physical']);
     const system = await systemDisks();
-    const profiler = JSON.parse(await run('system_profiler', ['SPUSBDataType', 'SPUSBHostDataType', '-json']).catch(function () { return '{}'; }));
-    const serials = usbSerials(profiler);
+    const serials = usbSerials(parsePlist(await run('ioreg', ['-a', '-r', '-c', 'IOUSBHostDevice', '-l']).catch(function () { return '<plist><array></array></plist>'; })), null);
     const devices = [];
     for (const id of list.WholeDisks || []) {
       if (onlyId && id !== onlyId) { continue; }
