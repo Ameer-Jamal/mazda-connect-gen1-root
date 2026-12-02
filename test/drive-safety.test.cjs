@@ -124,7 +124,7 @@ test('literal launcher names with shell metacharacters and spaces are valid data
 
 test('case-insensitive duplicates and packaged OS metadata are rejected', () => {
   assert.throws(() => safety.createErasePlan(stick, [{ path: 'A.txt', data: Buffer.from('1') }, { path: 'a.txt', data: Buffer.from('2') }]), /case-insensitive/);
-  for (const path of ['._x.up', 'dir/._x', '.DS_Store', '.Spotlight-V100/x', 'sub/.DS_Store']) {
+  for (const path of ['._x.up', 'dir/._x', '.DS_Store', '.Spotlight-V100/x', 'sub/.DS_Store', '.METADATA_NEVER_INDEX', '.metadata_never_index/file.txt', '.FSEVENTSD/no_log']) {
     assert.throws(() => safety.createErasePlan(stick, [{ path, data: Buffer.from('x') }]), /metadata/, path);
   }
 });

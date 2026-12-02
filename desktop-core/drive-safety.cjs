@@ -70,8 +70,11 @@ function manifestPathProblem(paths) {
   const dirsByKey = new Map();
   for (const path of paths) {
     if (!safePath(path)) { return 'Unsafe package path: ' + JSON.stringify(path); }
-    if (isSidecar(path) || isVolumeMarker(path)) { return 'Package must not contain OS metadata file: ' + path; }
     const key = path.toLowerCase();
+    const root = key.split('/')[0];
+    if (isSidecar(path) || root === '.metadata_never_index' || root === '.fseventsd') {
+      return 'Package must not contain OS metadata file: ' + path;
+    }
     if (filesByKey.has(key)) { return 'Duplicate package path (case-insensitive): ' + path; }
     filesByKey.set(key, path);
   }
