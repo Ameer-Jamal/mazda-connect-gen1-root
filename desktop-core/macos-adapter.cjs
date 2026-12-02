@@ -150,9 +150,11 @@ function create(options) {
       const verdict = safety.assessCandidate(current);
       if (!verdict.ok) { throw new Error('Drive rejected at erase: ' + verdict.reasons.join(' ')); }
       await run('diskutil', ['eraseDisk', 'FAT32', label, 'MBRFormat', '/dev/' + id]);
-      /* Stop Spotlight/fseventsd filling the new volume with index files while we verify. Best effort: the run still verifies. */
+      /* Stop Spotlight/fseventsd filling the new volume with index files while we verify. The marker files alone were not enough
+       * (the volume is already mounted and being indexed), so indexing is switched off first. Best effort: the run still verifies. */
       try {
         const mount = await mountFor(id);
+        await run('mdutil', ['-i', 'off', mount]);
         fs.writeFileSync(path.join(mount, '.metadata_never_index'), '');
         fs.mkdirSync(path.join(mount, '.fseventsd'), { recursive: true });
         fs.writeFileSync(path.join(mount, '.fseventsd', 'no_log'), '');
