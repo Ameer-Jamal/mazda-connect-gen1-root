@@ -233,3 +233,17 @@ test('volume markers written by the adapter are tolerated and kept; packages may
     assert.throws(() => safety.createErasePlan(stick, [{ path, data: Buffer.from('x') }]), /metadata/, path);
   }
 });
+
+test('a file that disappears after checksum readback fails final verification', async () => {
+  const plan = safety.createErasePlan(stick, files);
+  const image = createImage(stick);
+  const list = image.listFiles;
+  image.listFiles = async () => {
+    image.files.delete(files[0].path);
+    return list();
+  };
+  const result = await safety.prepareDrive(plan, files, plan.phrase, image);
+  assert.equal(result.status, 'failed');
+  assert.equal(result.driveState, 'erased-incomplete');
+  assert.match(result.message, /missing/i);
+});
