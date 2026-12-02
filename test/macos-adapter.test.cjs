@@ -30,7 +30,7 @@ function world(overrides) {
     calls.push([command].concat(args).join(' '));
     const key = args.join(' ');
     if (command === 'plutil') { return input; }
-    if (command === 'sync') { return ''; }
+    if (command === 'sync' || command === 'mdutil') { return ''; }
     if (command === 'ioreg') { return ioregXml(state.serial); }
     if (key === 'list -plist external physical') { return JSON.stringify({ WholeDisks: state.external }); }
     if (key === 'info -plist /') { return JSON.stringify({ ParentWholeDisk: state.rootParent, APFSPhysicalStores: [{ APFSPhysicalStore: state.rootStore }] }); }
@@ -88,6 +88,7 @@ test('authorized erase issues exactly one FAT32/MBR eraseDisk for that device', 
   const w = world();
   await macos.create({ run: w.run, volumesRoot: w.volumesRoot, authorizedErase: { deviceId: 'disk4', serial: 'SN1' } }).erase('disk4');
   assert.deepEqual(erases(w), ['diskutil eraseDisk FAT32 MZD MBRFormat /dev/disk4']);
+  assert.ok(w.calls.indexOf('mdutil -i off ' + w.mount) > w.calls.findIndex((c) => c.indexOf('eraseDisk') !== -1), 'indexing is switched off after formatting');
 });
 
 test('full prepareDrive run on a fixture volume: erase, write, verify, remove macOS sidecars', async () => {
@@ -101,7 +102,8 @@ test('full prepareDrive run on a fixture volume: erase, write, verify, remove ma
   adapter.writeFile = async (id, rel, data) => { await writeFile(id, rel, data); fs.writeFileSync(path.join(w.mount, '._' + path.basename(rel)), 'x'); };
   const result = await safety.prepareDrive(plan, files, plan.phrase, adapter);
   assert.equal(result.status, 'ok', result.message);
-  assert.deepEqual(fs.readdirSync(w.mount).sort(), ['$(x).up', 'config']);
+  assert.deepEqual(fs.readdirSync(w.mount).sort(), ['$(x).up', '.fseventsd', '.metadata_never_index', 'config']);
+  assert.ok(fs.existsSync(path.join(w.mount, '.fseventsd', 'no_log')));
   assert.equal(fs.readFileSync(path.join(w.mount, 'config/a.txt'), 'utf8'), 'a');
 });
 

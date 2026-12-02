@@ -220,3 +220,16 @@ test('cancellation from a progress handler stops the announced operation', async
     assert.equal(writes, 0);
   }
 });
+
+test('volume markers written by the adapter are tolerated and kept; packages may not contain them', async () => {
+  const plan = safety.createErasePlan(stick, files);
+  const image = createImage(stick);
+  const erase = image.erase;
+  image.erase = async (id) => { await erase(id); image.files.set('.metadata_never_index', Buffer.alloc(0)); image.files.set('.fseventsd/no_log', Buffer.alloc(0)); };
+  const result = await safety.prepareDrive(plan, files, plan.phrase, image);
+  assert.equal(result.status, 'ok', result.message);
+  assert.ok(image.files.has('.metadata_never_index') && image.files.has('.fseventsd/no_log'));
+  for (const path of ['.metadata_never_index', '.fseventsd/no_log']) {
+    assert.throws(() => safety.createErasePlan(stick, [{ path, data: Buffer.from('x') }]), /metadata/, path);
+  }
+});
