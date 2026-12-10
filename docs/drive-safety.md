@@ -60,7 +60,19 @@ node tools/prepare-drive.cjs list
 node tools/prepare-drive.cjs prepare --device disk4 --serial SERIAL --package DIR [--confirm "PHRASE"] [--eject]
 ```
 
-`prepare` only proceeds when the device id and serial both match an eligible drive, the package loads cleanly, and the exact phrase (drive serial plus size) is typed or passed with `--confirm`. It then erases, writes, verifies and reports `written-verified`. `desktop-core/prepare-flow.cjs` holds the logic and is tested with the fixture drive. The wizard's exported JSON review plan is not yet consumed by this command.
+`prepare` only proceeds when the device id and serial both match an eligible drive, the package loads cleanly, and the exact phrase (drive serial plus size) is typed or passed with `--confirm`. It then erases, writes, verifies and reports `written-verified`. `desktop-core/prepare-flow.cjs` holds the logic and is tested with the fixture drive. The wizard's exported JSON review plan is not consumed by this command; the companion server below binds the live wizard plan instead.
+
+## Local wizard companion (loopback server)
+
+```sh
+node tools/companion.cjs --package-root DIR [--port 4174]
+```
+
+Serves the wizard on `127.0.0.1` only (macOS adapter). On step 5 a panel labeled **generic USB file preparation, not car-ready** lists external USB candidates and the package folders directly under `--package-root`; nothing is pre-selected. Preview shows the wizard plan (generation, firmware, feature names, plan id), the exact erase target, and every file with size and SHA-256. **The selected tweaks do not build or validate the supplied package.** The erase button stays disabled until the exact confirmation phrase is typed, then the existing `prepare-flow` runs and the panel reports `VERIFIED`, `REJECTED` or `FAILED`, the drive state, and whether an optional eject succeeded, failed or was not attempted.
+
+Guards: loopback peer and `Host` only; POST with `Origin` equal to the server origin, a per-run token embedded in the served page, `application/json`, required `Content-Length` of at most 4096 bytes, no chunked bodies; strict plan schema with catalog-checked feature ids; a preview is single-use, expires after 10 minutes, and is bound to the plan id, drive id and serial, and package manifest, so a changed plan, package or drive makes prepare refuse before any erase or write; package names are one plain directory name under the root, with link and special-file rejection; no shell is involved. Cancel discards the preview; there is no abort once erasing has started.
+
+Limits: this prepares whatever files the user-supplied package contains and verifies them byte for byte. It generates no installer, MP3 metadata trick, AIO script or vehicle step, and success is not evidence that a car will accept the drive. Tests use only the in-memory fixture drive and in-process requests; no real disk was touched for this feature, and the browser panel itself was not exercised in a browser in the authoring environment (loopback binding was blocked).
 
 ### Real erase and write test (2026-11-29)
 

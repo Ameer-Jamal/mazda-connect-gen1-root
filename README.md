@@ -10,7 +10,7 @@ Independent community research into first-generation **Mazda Connect / MZD Conne
 
 ## What this fork adds
 
-- A beginner-oriented four-step desktop flow: identify, choose tweaks, review, and save a plan. USB preparation and in-car installation are explicitly unavailable.
+- A beginner-oriented four-step desktop flow: identify, choose tweaks, review, and save a plan. USB preparation and in-car installation are unavailable in the offline download. An optional macOS loopback companion (`node tools/companion.cjs`, see [drive safety](docs/drive-safety.md)) adds generic, confirmation-gated USB file preparation for a package folder you supply; it is not car-ready and there is still no in-car installation.
 - A standalone, clearly labeled **offline simulator**, with an explicit in-memory mock adapter and no vehicle connection.
 - Tested control logic: one operation at a time, bounded text-only logs, capability checks, error reporting, and cancellation of pending steps on close.
 - An [action reference](docs/actions.md), [compatibility evidence](docs/compatibility.md), and [safety findings](docs/safety-findings.md).

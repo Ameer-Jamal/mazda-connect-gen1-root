@@ -95,6 +95,7 @@
         if (changed && snapshot.step === 1) { choices(); }
         if (changed && lastStep !== -1) { document.getElementById(titles[snapshot.step]).focus(); }
         lastStep = snapshot.step;
+        document.dispatchEvent(new CustomEvent('setup-render', { detail: { step: snapshot.step, generation: snapshot.target.generation, firmware: snapshot.target.firmware, features: snapshot.selected.slice() } }));
     }
     document.getElementById('setup-target').addEventListener('submit', function (event) { event.preventDefault(); });
     document.getElementById('setup-next').addEventListener('click', function () {
