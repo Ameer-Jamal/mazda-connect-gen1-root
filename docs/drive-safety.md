@@ -25,3 +25,47 @@ Results carry an honest `driveState`: `untouched`, `erased-incomplete` or `writt
 ## Still missing
 
 A real macOS/Windows/Linux adapter (drive enumeration, unmount, format, eject), reviewed against the actual platform tools and exercised only on a disposable drive you authorize by exact device; filesystem choice and formatting; the package builder; and qualified feature packs.
+
+## Neo compiler adapter
+
+`desktop-core/neo-adapter.cjs` connects the external [Neo-MZD-AIO](https://github.com/yangwenbo99/Neo-MZD-AIO/tree/9db2bc287e13e67d38b670fa6f62981f62c59184/cli) compiler (GPL-3.0, reviewed commit `9db2bc2`) to drive preparation. Neo stays a separate program; none of its code is vendored here.
+
+- `buildWithNeo` runs `build CONFIG --output DIR` only when the checkout's HEAD equals the reviewed commit, the output directory does not exist, paths are absolute, and a timeout and minimal environment apply. It fetches nothing; dependencies must already be installed. It is not an OS sandbox.
+- `loadPackageFromDirectory` treats the output as untrusted data: symlinks, special files, unsafe names, OS metadata, empty packages and size-limit breaches reject the whole package instead of being skipped. The result feeds `createErasePlan`/`prepareDrive` unchanged.
+- Generated installers are never executed.
+
+Not covered: the adapter is tested against a stub compiler, not the real one. Neo's locked image library (Sharp 0.34.5) has high-severity advisories ([draft PR #8](https://github.com/Ameer-Jamal/mazda-connect-gen1-root/pull/8)), so adoption needs a corrected dependency set. Assembling a package says nothing about firmware compatibility; AIO's firmware-74 refusal is carried through unchanged and no bypass is added.
+
+## macOS adapter
+
+`desktop-core/macos-adapter.cjs` implements the adapter interface with `diskutil`, `plutil` and `ioreg` (USB serial, linked to the disk through its IOMedia node because `system_profiler` does not say which disk a serial belongs to).
+
+- **Listing is read-only** and covers only `external physical` disks. A disk is the system disk if it is the parent or a physical store of `/`, or any volume on it mounts at `/` or `/System/Volumes/*`. Missing USB serial, unknown bus, or unknown flags make a drive ineligible (fail closed).
+- **Erase is off unless authorized.** The adapter must be created with `authorizedErase: { deviceId, serial }` naming one exact drive. Immediately before `diskutil eraseDisk FAT32 MZD MBRFormat /dev/diskN` it re-describes the drive, requires the serial to match, and re-runs the eligibility check. Disk IDs must match `disk<N>`.
+- **Writes** go to the single volume mounted under `/Volumes` for that disk, with a path-containment check, exclusive create and fsync. Reads, listing and sidecar removal use the same volume lookup.
+- `eject(id)` exists but is not called by `prepareDrive`; the caller ejects after a verified result.
+
+Validation: fixture command output (6 tests, including a full `prepareDrive` run against a temporary directory) and one real read-only listing on a Mac with no external drive attached, which caught a wrong `diskutil` argument order that the fixtures had hidden. **No erase or write has been run against a real drive.** FAT32/MBR is the common USB format but is not confirmed as required by every package; the 64 GiB size limit and 4 GiB FAT32 file limit are not enforced against real packages yet. Windows and Linux adapters do not exist.
+
+### Real-stick listing result (2026-11-29, read-only)
+
+One 62.9 GB USB stick (reported as "VendorCo ProductCode 3.0", USB product "Disk 3.0", vendor ID 0x048d, product ID 0x1234, NTFS) was listed. It classified as USB, removable, not internal, not system, writable, and eligible once the serial came from `ioreg`. The first version read `system_profiler` and found no serial, so the real stick was rejected; the fix links the serial to the disk through the `ioreg` tree. Nothing was written or erased. This generic controller's serial may not be unique across identical sticks; the identity fingerprint also includes size and model, which narrows but does not eliminate that risk. The system disk and the webcam on this Mac never appeared as candidates.
+
+## Command-line companion
+
+The desktop wizard is a static offline page and cannot reach drives, so the checks are wired into `tools/prepare-drive.cjs` (macOS, Node 22+):
+
+```sh
+node tools/prepare-drive.cjs list
+node tools/prepare-drive.cjs prepare --device disk4 --serial SERIAL --package DIR [--confirm "PHRASE"] [--eject]
+```
+
+`prepare` only proceeds when the device id and serial both match an eligible drive, the package loads cleanly, and the exact phrase (drive serial plus size) is typed or passed with `--confirm`. It then erases, writes, verifies and reports `written-verified`. `desktop-core/prepare-flow.cjs` holds the logic and is tested with the fixture drive. The wizard's exported JSON review plan is not yet consumed by this command.
+
+### Real erase and write test (2026-11-29)
+
+With the owner's explicit permission for that one empty drive (generic 62.9 GB stick, serial `7487481135053706894`, checked to hold only macOS index folders), the command erased it, formatted FAT32/MBR, wrote a harmless two-file test package (not a vehicle package), and verified it. An independent `shasum` comparison matched. A wrong confirmation phrase left the drive untouched.
+
+**Finding:** macOS Spotlight began writing index files onto the new volume right after the erase. A first fix (writing `.metadata_never_index` and `.fseventsd/no_log`) did **not** work on a real re-test: the volume was already mounted and indexing, the run reported `erased-incomplete` for the stray files (the safety check did its job), and the drive had to be re-prepared. The adapter now runs `mdutil -i off` on the new volume right after formatting (no admin rights were needed on the test Mac) and then writes the two markers; those markers are treated as expected files and a package may not contain them. Re-run on the same stick: `written-verified`, only the package files plus the two markers present after 15 seconds, indexing reported disabled, independent checksums matching.
+
+Still unverified: whether the CMU accepts a drive prepared this way (no car or CMU was involved), Windows/Linux, and files over 4 GiB on FAT32.
