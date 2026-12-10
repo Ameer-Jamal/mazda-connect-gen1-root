@@ -214,10 +214,20 @@ test('extracted archive imports a downloaded plan, requires fresh review and re-
   const tampered = Object.assign({}, original, { finding: 'Qualified for your car.' });
   tampered.features = original.features.map(feature => Object.assign({}, feature, { note: '<img src=x onerror=alert(1)>' }));
   await input.setInputFiles({ name: 'plan.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(tampered)) });
+  const identify = page.getByRole('heading', { name: 'Which system do you have?' });
+  await identify.waitFor();
+  assert.equal(await identify.evaluate(el => el === document.activeElement), true);
+  assert.match(await status.innerText(), /imported with 1 feature.*confirm again/);
+  assert.equal(await page.getByLabel('Full OS version', { exact: true }).inputValue(), '74.00.324A EU N');
+  assert.equal(await page.getByRole('checkbox', { name: "I checked this OS version on my car's screen." }).isChecked(), false, 'an imported firmware is never pre-confirmed');
+  await page.getByRole('button', { name: 'Continue', exact: true }).click();
+  assert.match(await status.innerText(), /Check the OS version on your car/);
+  assert.equal(await identify.isVisible(), true, 'continuing without confirming stays on identification');
+  await next(page);
+  assert.equal(await page.getByRole('checkbox', { name: 'Album art layout / hide art', exact: true }).isChecked(), true, 'imported selections are kept');
+  await next(page);
   const review = page.getByRole('heading', { name: 'Review what you picked.' });
   await review.waitFor();
-  assert.equal(await review.evaluate(el => el === document.activeElement), true);
-  assert.match(await status.innerText(), /imported with 1 feature.*confirm again/);
   assert.match(await page.locator('#setup-finding').innerText(), /bypass/);
   assert.equal(await page.locator('#setup-selected').innerText().then(text => text.includes('<img')), false);
   assert.equal(await page.locator('#setup-selected img').count(), 0);
@@ -225,13 +235,6 @@ test('extracted archive imports a downloaded plan, requires fresh review and re-
   assert.equal(await page.locator('#setup-ack').isChecked(), false);
   await page.getByRole('button', { name: 'Continue to plan download' }).click();
   assert.match(await status.innerText(), /Confirm/);
-
-  await page.getByRole('button', { name: 'Back', exact: true }).click();
-  assert.equal(await page.getByRole('checkbox', { name: 'Album art layout / hide art', exact: true }).isChecked(), true);
-  await page.getByRole('button', { name: 'Back', exact: true }).click();
-  assert.equal(await page.getByLabel('Full OS version', { exact: true }).inputValue(), '74.00.324A EU N');
-  assert.equal(await page.getByLabel('Model and trim', { exact: true }).inputValue(), '');
-  await next(page); await next(page);
   await page.getByRole('checkbox', { name: 'I understand the download is a review plan, not software to put in the car.' }).check();
   await page.getByRole('button', { name: 'Continue to plan download' }).click();
   assert.deepEqual(await downloadPlan(page), original);

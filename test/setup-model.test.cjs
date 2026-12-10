@@ -109,11 +109,11 @@ function exported(overrides = {}) {
   return Object.assign(model.exportPlan(), overrides);
 }
 
-test('exported plan round-trips into a fresh session at review with regenerated evidence and fresh acknowledgement', () => {
+test('exported plan round-trips into a fresh session at identification, keeping selections, with regenerated evidence and fresh acknowledgement', () => {
   const plan = exported();
   const model = create();
   const snapshot = model.importPlan(JSON.stringify(plan, null, 2) + '\n');
-  assert.equal(snapshot.step, 2);
+  assert.equal(snapshot.step, 0, 'the firmware must be confirmed again on the identification step');
   assert.equal(snapshot.acknowledged, false);
   assert.equal(snapshot.downloadRequested, false);
   assert.equal(snapshot.vehicleAllowed, false);
@@ -121,6 +121,9 @@ test('exported plan round-trips into a fresh session at review with regenerated 
   assert.deepEqual(snapshot.target, target({ generation: 'gen1', firmware: '74.00.324A EU N' }));
   assert.match(snapshot.message, /imported with 2 features.*confirm again/);
   assert.throws(() => model.exportPlan(), /Review/);
+  assert.equal(model.next().step, 1);
+  assert.deepEqual(model.snapshot().selected, ['album-art', 'background']);
+  assert.equal(model.next().step, 2);
   assert.equal(model.next().step, 2);
   assert.match(model.snapshot().message, /Confirm/);
   model.acknowledge(true); model.next();
@@ -150,7 +153,7 @@ test('importing over an acknowledged, downloaded session resets review state', (
   model.importPlan(JSON.stringify(exported()));
   assert.equal(model.snapshot().acknowledged, false);
   assert.equal(model.snapshot().downloadRequested, false);
-  assert.equal(model.snapshot().step, 2);
+  assert.equal(model.snapshot().step, 0);
 });
 
 test('invalid, forged, oversized or unknown plan entries are rejected atomically', () => {
@@ -197,6 +200,6 @@ test('invalid, forged, oversized or unknown plan entries are rejected atomically
 
 test('plans without the desktop flow block still import; the 64 KB bound is exported', () => {
   const plan = exported(); delete plan.desktopFlow;
-  assert.equal(create().importPlan(JSON.stringify(plan)).step, 2);
+  assert.equal(create().importPlan(JSON.stringify(plan)).step, 0);
   assert.equal(require('../simulator/setup-model.js').maxImportBytes, 65536);
 });

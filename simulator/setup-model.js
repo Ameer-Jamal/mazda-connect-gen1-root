@@ -111,9 +111,9 @@
             aio.plan(imported.ids, nextTarget.firmware, nextTarget.generation);
             target = nextTarget;
             selected = imported.ids;
-            step = 2;
+            step = 0;
             invalidate();
-            message = 'Plan imported with ' + selected.length + ' feature' + (selected.length === 1 ? '' : 's') + '. Findings were regenerated from the local catalog; review and confirm again.';
+            message = 'Plan imported with ' + selected.length + ' feature' + (selected.length === 1 ? '' : 's') + '. Findings were regenerated from the local catalog. Check the OS version on your car, then confirm again and review your choices.';
             return snapshot();
         }
         return { snapshot: snapshot, setTarget: setTarget, select: select, acknowledge: acknowledge, next: next, back: back, exportPlan: exportPlan, markDownloadRequested: markDownloadRequested, importPlan: importPlan };
