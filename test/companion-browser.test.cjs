@@ -30,6 +30,8 @@ test('local wizard previews and verifies a fixture package through the browser',
 
   await page.getByLabel('Infotainment generation').selectOption('gen1');
   await page.getByLabel('Full OS version').fill('74.00.230 NA N');
+  const firmwareConfirmation = page.getByRole('checkbox', { name: "I checked this OS version on my car's screen." });
+  if (await firmwareConfirmation.count()) await firmwareConfirmation.check();
   await page.getByRole('button', { name: 'Continue', exact: true }).click();
   await page.getByRole('checkbox', { name: 'Album art layout / hide art', exact: true }).check();
   await page.getByRole('button', { name: 'Continue', exact: true }).click();
