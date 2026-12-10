@@ -70,8 +70,11 @@ function manifestPathProblem(paths) {
   const dirsByKey = new Map();
   for (const path of paths) {
     if (!safePath(path)) { return 'Unsafe package path: ' + JSON.stringify(path); }
-    if (isSidecar(path) || isVolumeMarker(path)) { return 'Package must not contain OS metadata file: ' + path; }
     const key = path.toLowerCase();
+    const root = key.split('/')[0];
+    if (isSidecar(path) || root === '.metadata_never_index' || root === '.fseventsd') {
+      return 'Package must not contain OS metadata file: ' + path;
+    }
     if (filesByKey.has(key)) { return 'Duplicate package path (case-insensitive): ' + path; }
     filesByKey.set(key, path);
   }
@@ -191,7 +194,11 @@ async function prepareDrive(approvedPlan, files, confirmation, adapter, options)
       for (var k = 0; k < sidecars.length; k++) { await adapter.removeFile(plan.deviceId, sidecars[k]); }
       listed = await adapter.listFiles(plan.deviceId);
     }
-    const extra = listed.filter(function (p) { return !isVolumeMarker(p) && !plan.files.some(function (f) { return f.path === p; }); });
+    const expectedPaths = new Set(plan.files.map(function (file) { return file.path; }));
+    const listedPaths = new Set(listed);
+    const missing = plan.files.filter(function (file) { return !listedPaths.has(file.path); });
+    if (missing.length) { return fail('failed', 'Missing files after readback: ' + missing.map(function (file) { return file.path; }).join(', ')); }
+    const extra = listed.filter(function (p) { return !isVolumeMarker(p) && !expectedPaths.has(p); });
     if (extra.length) { return fail('failed', 'Unexpected files on drive: ' + extra.join(', ')); }
     await adapter.flush(plan.deviceId);
     driveState = 'written-verified';

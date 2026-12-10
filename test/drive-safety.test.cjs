@@ -124,7 +124,7 @@ test('literal launcher names with shell metacharacters and spaces are valid data
 
 test('case-insensitive duplicates and packaged OS metadata are rejected', () => {
   assert.throws(() => safety.createErasePlan(stick, [{ path: 'A.txt', data: Buffer.from('1') }, { path: 'a.txt', data: Buffer.from('2') }]), /case-insensitive/);
-  for (const path of ['._x.up', 'dir/._x', '.DS_Store', '.Spotlight-V100/x', 'sub/.DS_Store']) {
+  for (const path of ['._x.up', 'dir/._x', '.DS_Store', '.Spotlight-V100/x', 'sub/.DS_Store', '.METADATA_NEVER_INDEX', '.metadata_never_index/file.txt', '.FSEVENTSD/no_log']) {
     assert.throws(() => safety.createErasePlan(stick, [{ path, data: Buffer.from('x') }]), /metadata/, path);
   }
 });
@@ -232,4 +232,18 @@ test('volume markers written by the adapter are tolerated and kept; packages may
   for (const path of ['.metadata_never_index', '.fseventsd/no_log']) {
     assert.throws(() => safety.createErasePlan(stick, [{ path, data: Buffer.from('x') }]), /metadata/, path);
   }
+});
+
+test('a file that disappears after checksum readback fails final verification', async () => {
+  const plan = safety.createErasePlan(stick, files);
+  const image = createImage(stick);
+  const list = image.listFiles;
+  image.listFiles = async () => {
+    image.files.delete(files[0].path);
+    return list();
+  };
+  const result = await safety.prepareDrive(plan, files, plan.phrase, image);
+  assert.equal(result.status, 'failed');
+  assert.equal(result.driveState, 'erased-incomplete');
+  assert.match(result.message, /missing/i);
 });

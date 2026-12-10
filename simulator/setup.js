@@ -105,6 +105,7 @@
             importInput.value = '';
         }
         lastStep = snapshot.step;
+        document.dispatchEvent(new CustomEvent('setup-render', { detail: { step: snapshot.step, generation: snapshot.target.generation, firmware: snapshot.target.firmware, features: snapshot.selected.slice() } }));
     }
     document.getElementById('setup-target').addEventListener('submit', function (event) { event.preventDefault(); });
     document.getElementById('setup-firmware').addEventListener('input', function () { document.getElementById('setup-firmware-confirm').checked = false; });

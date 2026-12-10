@@ -43,4 +43,4 @@ if (require.main === module) {
   server.on('error', (error) => { console.error(error.message); process.exitCode = 1; });
   server.listen(4173, '127.0.0.1', () => console.log('Offline simulator: http://127.0.0.1:4173 (loopback only; inherited payloads are not served)'));
 }
-module.exports = { createServer };
+module.exports = { createServer, assets: files };

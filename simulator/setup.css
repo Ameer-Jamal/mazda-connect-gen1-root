@@ -36,4 +36,13 @@
 .setup-import input { max-width: 100%; font: inherit; }
 .setup-panel details { margin-top: 1rem; }
 .setup-panel summary { cursor: pointer; }
+.companion { border-top: 1px solid currentColor; margin-top: 1.5rem; padding-top: 1rem; }
+.companion fieldset { margin: .75rem 0; }
+.companion li { overflow-wrap: anywhere; }
+.companion-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin: 1rem 0; }
+.companion button { padding: .7rem 1rem; border: 1px solid var(--line); border-radius: 5px; background: #fff; color: var(--ink); font: inherit; cursor: pointer; }
+.companion button:disabled { cursor: not-allowed; opacity: .5; }
+.companion-preview { overflow-wrap: anywhere; }
+.companion-preview input[type="text"] { padding: .6rem; margin-right: .5rem; border: 1px solid var(--line); border-radius: 4px; font: inherit; }
+#companion-status { min-height: 1.5em; overflow-wrap: anywhere; }
 @media (max-width: 760px) { .setup-progress { grid-template-columns: repeat(3, minmax(0, 1fr)); } .setup-panel { padding: 1.2rem; } .setup-fields { grid-template-columns: 1fr; } .setup-summary { grid-template-columns: 1fr; } .setup-summary dt { border: 0; padding-bottom: 0; } }

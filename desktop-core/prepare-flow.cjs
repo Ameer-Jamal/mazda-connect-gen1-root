@@ -8,7 +8,7 @@ function describeDevice(device) {
   return device.id + ' ' + (device.model || 'unknown model') + ', ' + Math.round(device.sizeBytes / (1024 * 1024 * 1024) * 10) / 10 + ' GiB, serial ' + (device.serial || 'none');
 }
 
-/* options: adapter (needs listDevices), deviceId, serial, packageDir, confirm (string, or async function (phrase) -> string), out (function) */
+/* options: adapter (needs listDevices), deviceId, serial, packageDir, confirm (string, or async function (phrase, plan) -> string), out (function) */
 async function prepare(options) {
   const out = options.out || function () {};
   const devices = await options.adapter.listDevices();
@@ -27,7 +27,7 @@ async function prepare(options) {
   out('Package: ' + files.length + ' file(s), ' + plan.requiredBytes + ' bytes');
   plan.files.forEach(function (file) { out('  ' + file.path + '  ' + file.size + ' bytes  sha256 ' + file.sha256.slice(0, 12)); });
   out('This ERASES everything on ' + device.id + '. To continue, type exactly: ' + plan.phrase);
-  const typed = typeof options.confirm === 'function' ? await options.confirm(plan.phrase) : options.confirm;
+  const typed = typeof options.confirm === 'function' ? await options.confirm(plan.phrase, plan) : options.confirm;
   const result = await safety.prepareDrive(plan, files, typed, options.adapter, { onProgress: function (e) { out('  ' + e.step + (e.path ? ' ' + e.path : '')); } });
   return Object.assign({ plan: plan }, result);
 }
