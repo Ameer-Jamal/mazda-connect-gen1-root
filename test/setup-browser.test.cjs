@@ -54,7 +54,12 @@ async function pageFor(t, { offline = false, narrow = false } = {}) {
   });
   return page;
 }
-async function next(page) { await page.getByRole('button', { name: 'Continue', exact: true }).click(); }
+async function next(page) {
+  if (await page.getByRole('heading', { name: 'Which system do you have?' }).isVisible() && await page.getByLabel('Full OS version', { exact: true }).inputValue()) {
+    await page.getByRole('checkbox', { name: "I checked this OS version on my car's screen." }).check();
+  }
+  await page.getByRole('button', { name: 'Continue', exact: true }).click();
+}
 async function choose(page, name = 'Album art layout / hide art') {
   await page.getByRole('searchbox', { name: 'Find a tweak' }).fill(name);
   await page.getByRole('checkbox', { name, exact: true }).check();
@@ -77,6 +82,23 @@ async function screenshot(page, name) {
     await page.screenshot({ path: path.join(process.env.SCREENSHOT_DIR, name + '.png'), fullPage: true });
   }
 }
+
+test('prefilled firmware is an example until the user confirms the displayed version', async t => {
+  const page = await pageFor(t);
+  const firmware = page.getByLabel('Full OS version', { exact: true });
+  const checked = page.getByRole('checkbox', { name: "I checked this OS version on my car's screen." });
+  assert.equal(await firmware.inputValue(), '74.00.230 NA N');
+  assert.equal(await checked.isChecked(), false);
+  await page.getByRole('button', { name: 'Continue', exact: true }).click();
+  assert.match(await page.getByRole('status', { name: 'Setup status' }).innerText(), /Check the OS version/);
+  assert.equal(await page.getByRole('heading', { name: 'Which system do you have?' }).isVisible(), true);
+  await checked.check();
+  await firmware.fill('74.00.324A EU N');
+  assert.equal(await checked.isChecked(), false, 'editing the version invalidates confirmation');
+  await checked.check();
+  await page.getByRole('button', { name: 'Continue', exact: true }).click();
+  assert.equal(await page.getByRole('heading', { name: 'What would you like to change?' }).isVisible(), true);
+});
 
 test('guided desktop path uses keyboard, explains gates, downloads current plan and stops before USB/car', async t => {
   const page = await pageFor(t);

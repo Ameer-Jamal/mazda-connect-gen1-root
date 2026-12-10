@@ -15,7 +15,9 @@ No Node.js, installation, server, account or internet connection is required
 for the extracted desktop preview. External source links require internet
 only when you follow them. Keep all extracted files together.
 
-Unknown car details can stay blank. Do not guess the firmware or region.
+Unknown car details can stay blank. The OS version starts with an example from
+the project owner's car; check it on your own screen or clear it if unknown.
+Do not guess the firmware or region.
 No vehicle configuration is qualified in this alpha. USB preparation and
 in-car installation are explicitly unavailable. There are no car scripts,
 MP3 payloads, drive tools, firmware updates or vehicle instructions here.

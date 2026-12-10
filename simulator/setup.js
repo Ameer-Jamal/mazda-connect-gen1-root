@@ -17,6 +17,7 @@
     var importToken = 0;
     function writeTarget(target) {
         fields.forEach(function (field) { document.getElementById('setup-' + field).value = target[field]; });
+        document.getElementById('setup-firmware-confirm').checked = false;
     }
     function choices() {
         var selected = model.snapshot().selected;
@@ -106,9 +107,16 @@
         lastStep = snapshot.step;
     }
     document.getElementById('setup-target').addEventListener('submit', function (event) { event.preventDefault(); });
+    document.getElementById('setup-firmware').addEventListener('input', function () { document.getElementById('setup-firmware-confirm').checked = false; });
     document.getElementById('setup-next').addEventListener('click', function () {
         try {
-            if (model.snapshot().step === 0) { model.setTarget(readTarget()); }
+            if (model.snapshot().step === 0) {
+                var target = readTarget();
+                model.setTarget(target);
+                if (target.firmware && !document.getElementById('setup-firmware-confirm').checked) {
+                    throw new Error('Check the OS version on your car and confirm it here, or clear the field if unknown.');
+                }
+            }
             model.next(); render();
         } catch (error) { showError(error); }
     });

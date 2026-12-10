@@ -2,7 +2,7 @@
 
 The product target is a beginner-friendly installer: identify the system, choose compatible tweaks, review changes, prepare and verify a selected USB drive, then follow package-specific in-car instructions and completion/recovery checks. Existing community implementations are the starting point; new vehicle behavior must not be substituted without evidence.
 
-This release completes the **desktop planning flow only**. It is not the finished USB installer. USB formatting, package compilation and deployment, drive discovery, and in-car installation are unavailable. No exact target or feature pack is bench-qualified. Unknown firmware remains unknown; the owner's 2022 MX-5 GT OS version and region are still pending, and no spare CMU/recovery setup is available.
+This release completes the **desktop planning flow only**. It is not the finished USB installer. USB formatting, package compilation and deployment, drive discovery, and in-car installation are unavailable. No exact target or feature pack is bench-qualified. The owner's 2022 MX-5 GT screen shows OS `74.00.230 NA N`; CMU hardware and a spare-unit recovery setup remain unknown. That version is only an editable example in the wizard. Anyone leaving a firmware value in the field must explicitly confirm they checked it on their own car's screen.
 
 ## Available now
 
