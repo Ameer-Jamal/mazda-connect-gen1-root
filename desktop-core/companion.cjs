@@ -276,7 +276,7 @@ function create(options) {
         server.listen(listenPort || 0, '127.0.0.1', function () { port = server.address().port; resolve({ port: port, origin: 'http://127.0.0.1:' + port, token: token }); });
       });
     },
-    close: function () { return new Promise(function (resolve) { server.close(resolve); }); }
+    close: function () { return new Promise(function (resolve) { server.close(resolve); if (server.closeAllConnections) { server.closeAllConnections(); } }); }
   };
 }
 
